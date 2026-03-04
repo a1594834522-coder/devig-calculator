@@ -30,6 +30,10 @@ export type PinnacleRelatedMatchup = {
   parentId?: number | null;
   type?: string;
   units?: string;
+  league?: {
+    id?: number;
+    name?: string;
+  };
   special?: {
     category?: string;
     description?: string;
@@ -72,6 +76,11 @@ export type StructuredPinnacleResponse = {
     byType: Record<string, number>;
   };
   markets: StructuredMarket[];
+};
+
+const ARC_HEADERS: Record<string, string> = {
+  Accept: 'application/json, text/plain, */*',
+  'User-Agent': 'Mozilla/5.0 (compatible; DevigCalculator/1.0; +https://vercel.com)'
 };
 
 export function americanToDecimal(american: number): number {
@@ -248,7 +257,22 @@ export function buildStructuredPinnacleMarkets(args: {
   };
 }
 
-export async function fetchStructuredPinnacleMarkets(matchupId: number, precision = 6): Promise<StructuredPinnacleResponse> {
+async function fetchArcadiaJson(url: string): Promise<{ ok: boolean; status: number; data: unknown }> {
+  const res = await fetch(url, {
+    method: 'GET',
+    cache: 'no-store',
+    headers: ARC_HEADERS
+  });
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+export async function fetchStructuredPinnacleMarketsDirect(matchupId: number, precision = 6): Promise<StructuredPinnacleResponse> {
   if (!Number.isFinite(matchupId) || matchupId <= 0) {
     throw new Error('matchupId must be a positive number');
   }
@@ -257,31 +281,60 @@ export async function fetchStructuredPinnacleMarkets(matchupId: number, precisio
   const relatedUrl = `${PINNACLE_BASE}/matchups/${matchupId}/related`;
 
   const [straightRes, relatedRes] = await Promise.all([
-    fetch(straightUrl, { method: 'GET', cache: 'no-store' }),
-    fetch(relatedUrl, { method: 'GET', cache: 'no-store' })
+    fetchArcadiaJson(straightUrl),
+    fetchArcadiaJson(relatedUrl)
   ]);
 
-  if (!straightRes.ok) {
-    throw new Error(`straight fetch failed: ${straightRes.status}`);
-  }
-  if (!relatedRes.ok) {
+  if (!relatedRes.ok || !Array.isArray(relatedRes.data)) {
     throw new Error(`related fetch failed: ${relatedRes.status}`);
   }
+  const relatedJson = relatedRes.data as PinnacleRelatedMatchup[];
 
-  const straightJson = await straightRes.json();
-  const relatedJson = await relatedRes.json();
-
-  if (!Array.isArray(straightJson)) {
-    throw new Error('straight response is not an array');
+  let straightJson: PinnacleStraightMarket[] | null = null;
+  if (straightRes.ok && Array.isArray(straightRes.data)) {
+    straightJson = straightRes.data as PinnacleStraightMarket[];
   }
-  if (!Array.isArray(relatedJson)) {
-    throw new Error('related response is not an array');
+
+  // Fallback for environments where matchup-level related/straight returns 401.
+  if (!straightJson && straightRes.status === 401) {
+    const mainMeta = relatedJson.find((x) => Number(x.id) === matchupId);
+    const leagueId = Number(mainMeta?.league?.id);
+    if (Number.isFinite(leagueId) && leagueId > 0) {
+      const leagueStraightUrl = `${PINNACLE_BASE}/leagues/${leagueId}/markets/straight`;
+      const leagueRes = await fetchArcadiaJson(leagueStraightUrl);
+      if (leagueRes.ok && Array.isArray(leagueRes.data)) {
+        const filtered = (leagueRes.data as PinnacleStraightMarket[]).filter(
+          (m) => Number(m.matchupId) === matchupId
+        );
+        if (filtered.length > 0) {
+          straightJson = filtered;
+        }
+      }
+    }
+  }
+
+  if (!straightJson) {
+    throw new Error(`straight fetch failed: ${straightRes.status}`);
   }
 
   return buildStructuredPinnacleMarkets({
     matchupId,
-    straightMarkets: straightJson as PinnacleStraightMarket[],
-    relatedMatchups: relatedJson as PinnacleRelatedMatchup[],
+    straightMarkets: straightJson,
+    relatedMatchups: relatedJson,
     precision
   });
+}
+
+export async function fetchStructuredPinnacleMarkets(matchupId: number, precision = 6): Promise<StructuredPinnacleResponse> {
+  if (!Number.isFinite(matchupId) || matchupId <= 0) {
+    throw new Error('matchupId must be a positive number');
+  }
+  const url = `/api/pinnacle/${Math.trunc(matchupId)}?precision=${encodeURIComponent(String(precision))}`;
+  const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = typeof data?.error === 'string' ? data.error : `api fetch failed: ${res.status}`;
+    throw new Error(msg);
+  }
+  return data as StructuredPinnacleResponse;
 }

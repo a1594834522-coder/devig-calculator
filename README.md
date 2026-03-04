@@ -34,5 +34,6 @@ No environment variables are required.
 
 ## Notes
 
+- Browser direct calls to Pinnacle guest endpoints can return `401` in some environments. This app uses a Next.js API proxy route (`/api/pinnacle/[matchupId]`) to improve reliability.
 - The Pinnacle guest endpoint can expose many related markets (including special participant-based markets).
 - Prices in Pinnacle payload are American odds and are converted to decimal before devig.
