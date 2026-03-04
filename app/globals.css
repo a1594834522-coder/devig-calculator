@@ -7,6 +7,9 @@
   --brand-2: #ee7f38;
   --line: #d8d1c3;
   --danger: #b42318;
+  --main: #ddf4ec;
+  --related: #ffeecf;
+  --special: #ffe1d2;
 }
 
 * {
@@ -24,7 +27,7 @@ body {
 }
 
 .page {
-  width: min(980px, 100% - 2rem);
+  width: min(1080px, 100% - 2rem);
   margin: 1.2rem auto 2rem;
   display: grid;
   gap: 1rem;
@@ -44,7 +47,8 @@ body {
   font-size: clamp(1.6rem, 4vw, 2.2rem);
 }
 
-.hero p {
+.hero p,
+.muted {
   margin: 0.4rem 0 0;
   color: var(--muted);
 }
@@ -52,6 +56,11 @@ body {
 .form {
   display: grid;
   gap: 0.8rem;
+}
+
+.form h2,
+.result h2 {
+  margin: 0;
 }
 
 label {
@@ -89,6 +98,11 @@ button {
   cursor: pointer;
 }
 
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 button.ghost {
   background: white;
   color: var(--ink);
@@ -115,7 +129,7 @@ button.ghost {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
 }
 
 th,
@@ -128,6 +142,68 @@ td {
 .sum {
   color: var(--muted);
   font-size: 0.92rem;
+}
+
+.market-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.market-list details {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.55rem 0.7rem;
+  background: #fff;
+}
+
+.market-list summary {
+  cursor: pointer;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.78rem;
+  border: 1px solid var(--line);
+}
+
+.badge-main {
+  background: var(--main);
+}
+
+.badge-related {
+  background: var(--related);
+}
+
+.badge-special {
+  background: var(--special);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.5rem;
+}
+
+.chip {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.5rem;
+  font-size: 0.82rem;
+  background: #fff;
 }
 
 details {
@@ -151,11 +227,11 @@ pre {
 
 @media (max-width: 760px) {
   .page {
-    width: min(980px, 100% - 1rem);
+    width: min(1080px, 100% - 1rem);
   }
 
   th,
   td {
-    font-size: 0.84rem;
+    font-size: 0.82rem;
   }
 }
